@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import Script from "next/script";
+import { useRouter } from "next/navigation";
 import {
   Shirt,
   Smartphone,
@@ -70,63 +71,10 @@ interface Offer {
 
 /* ===== ADSTERRA SETTINGS ===== */
 
-// Set to false to hide the ad completely.
-const ADS_ENABLED = true;
-
-// Social Bar (floating notification-style ad, takes no page space).
+// Social Bar: floating notification-style ad, takes no page space.
 const SOCIAL_BAR_ENABLED = true;
 const SOCIAL_BAR_SRC =
   "https://bauval.org/14/5611a03205d92b1bff3c1c559e2859b9";
-
-const ADSTERRA_CODE = `
-<script>
-  atOptions = {
-    'key' : '6ac1bfaa862232cf9a6a114abfd8404f',
-    'format' : 'iframe',
-    'height' : 600,
-    'width' : 160,
-    'params' : {}
-  };
-</script>
-<script data-cfasync="false" src="https://bauval.org/22/6ac1bfaa862232cf9a6a114abfd8404f"></script>
-`;
-
-/* ===== ADSTERRA CODE PARSER ===== */
-
-function parseAdsterraCode(code: string) {
-  if (!code || !code.trim()) return null;
-
-  // Any https:// (or protocol-relative //) script URL
-  const rawScriptUrl = code.match(
-    /src\s*=\s*["']((?:https:)?\/\/[^"']+)["']/i
-  )?.[1];
-
-  const scriptUrl = rawScriptUrl
-    ? rawScriptUrl.startsWith("//")
-      ? `https:${rawScriptUrl}`
-      : rawScriptUrl
-    : undefined;
-
-  const key = code.match(
-    /['"]key['"]\s*:\s*['"]([a-f0-9]{32})['"]/i
-  )?.[1];
-
-  const width = Number(
-    code.match(/['"]width['"]\s*:\s*(\d+)/i)?.[1] || 160
-  );
-
-  const height = Number(
-    code.match(/['"]height['"]\s*:\s*(\d+)/i)?.[1] || 600
-  );
-
-  const allowedSizes = ["160x600", "300x250", "320x50", "320x100", "468x60", "728x90"];
-
-  if (!scriptUrl || !key || !allowedSizes.includes(`${width}x${height}`)) {
-    return null;
-  }
-
-  return { scriptUrl, key, width, height };
-}
 
 export default function HomeClient({
   initialProducts,
@@ -140,19 +88,13 @@ export default function HomeClient({
   const [activeCategory, setActiveCategory] = useState("All");
   const [products, setProducts] = useState<Product[]>(initialProducts);
 
-
   const [isProductsLoading, setIsProductsLoading] = useState(
     initialProducts.length === 0
   );
 
   const justForYouRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
   const { openChat } = useChat();
-
-  const showAd = ADS_ENABLED && parseAdsterraCode(ADSTERRA_CODE) !== null;
-
-  // Becomes true only when the ad has really loaded inside the iframe.
-  // Until then the ad takes NO space on the page.
-  const [adLoaded, setAdLoaded] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -336,9 +278,7 @@ export default function HomeClient({
           </div>
 
           <div
-            className={`category-content-layout ${
-              showAd && adLoaded ? "with-ad" : ""
-            }`}
+            className="category-content-layout"
           >
             <div className="home-category-grid">
               {initialCategories.map((cat) => {
@@ -347,7 +287,11 @@ export default function HomeClient({
                 return (
                   <button
                     key={cat.id}
-                    onClick={() => setActiveCategory(cat.name)}
+                    onClick={() =>
+                      router.push(
+                        `/category/${encodeURIComponent(cat.name)}`
+                      )
+                    }
                     className={`home-category-card ${
                       activeCategory === cat.name ? "selected" : ""
                     }`}
@@ -371,18 +315,6 @@ export default function HomeClient({
               })}
             </div>
 
-            {showAd && (
-              <div
-                className={`category-ad-container ${
-                  adLoaded ? "" : "ad-pending"
-                }`}
-              >
-                <AdsterraBanner
-                  code={ADSTERRA_CODE}
-                  onLoaded={() => setAdLoaded(true)}
-                />
-              </div>
-            )}
           </div>
         </section>
 
@@ -407,7 +339,10 @@ export default function HomeClient({
                 href="/just-for-you"
                 className="view-more-button"
               >
-                View More <ChevronRight size={16} />
+                <span>View More</span>
+                <span className="vm-icon">
+                  <ChevronRight size={14} strokeWidth={2.5} />
+                </span>
               </Link>
 
               <div className="slider-controls">
@@ -527,8 +462,8 @@ export default function HomeClient({
           display: flex;
           align-items: center;
           justify-content: center;
-          gap: 25px;
-          padding: 13px 20px;
+          gap: 10px;
+          padding: 12px 20px;
           overflow-x: auto;
           white-space: nowrap;
           background: var(--glass-bg);
@@ -546,21 +481,37 @@ export default function HomeClient({
 
         .home-category-strip button {
           flex-shrink: 0;
-          padding: 5px 2px;
-          border: none;
-          border-bottom: 2px solid transparent;
-          background: transparent;
+          padding: 7px 16px;
+          border: 1px solid var(--border);
+          border-radius: 999px;
+          background: #fff;
           color: var(--text-secondary);
           font-size: 13px;
-          font-weight: 500;
+          font-weight: 600;
+          line-height: 1;
           cursor: pointer;
-          transition: 0.2s ease;
+          transition: color 0.2s ease, background 0.2s ease,
+            border-color 0.2s ease, box-shadow 0.2s ease;
         }
 
-        .home-category-strip button:hover,
-        .home-category-strip button.home-category-active {
+        .home-category-strip button:hover {
           color: var(--accent);
-          border-bottom-color: var(--accent);
+          border-color: rgba(248, 86, 6, 0.45);
+        }
+
+        .home-category-strip button.home-category-active {
+          color: #fff;
+          border-color: var(--accent);
+          background: var(--accent);
+          box-shadow: 0 4px 12px rgba(248, 86, 6, 0.25);
+        }
+
+        .home-category-strip button:focus-visible,
+        .home-category-card:focus-visible,
+        .slider-controls button:focus-visible,
+        .footer-help-button:focus-visible {
+          outline: 2px solid var(--accent);
+          outline-offset: 2px;
         }
 
         .home-container {
@@ -649,7 +600,7 @@ export default function HomeClient({
           scroll-snap-align: start;
         }
 
-        /* ===== CATEGORY + AD LAYOUT ===== */
+        /* ===== CATEGORY LAYOUT ===== */
 
         .category-content-layout {
           width: 100%;
@@ -659,37 +610,12 @@ export default function HomeClient({
           gap: 20px;
         }
 
-        /* Two columns only when a valid ad is present */
-        .category-content-layout.with-ad {
-          grid-template-columns: minmax(0, 1fr) 160px;
-        }
-
         .category-content-layout .home-category-grid {
           width: 100%;
-          max-width: 1050px;
           margin: 0;
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 12px;
-        }
-
-        .category-ad-container {
-          width: 160px;
-          height: 600px;
-          display: flex;
-          justify-content: center;
-          align-items: flex-start;
-          overflow: hidden;
-        }
-
-        /* Ad is loading (or never loaded): keep it out of the layout */
-        .category-ad-container.ad-pending {
-          position: absolute;
-          top: 0;
-          left: -9999px;
-          width: 160px;
-          height: 600px;
-          pointer-events: none;
         }
 
         .home-category-card {
@@ -717,6 +643,10 @@ export default function HomeClient({
           transform: translateY(-3px);
           border-color: rgba(248, 86, 6, 0.4);
           box-shadow: 0 8px 22px rgba(248, 86, 6, 0.08);
+        }
+
+        .home-category-card:active {
+          transform: translateY(-1px) scale(0.98);
         }
 
         .home-category-icon {
@@ -858,25 +788,56 @@ export default function HomeClient({
           flex-shrink: 0;
         }
 
-        .view-more-button {
+        /* Link renders its own <a>, so it needs :global to be styled */
+        .just-for-you-actions :global(.view-more-button) {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 5px;
-          padding: 9px 15px;
-          border-radius: 5px;
-          background: var(--accent);
+          gap: 10px;
+          padding: 8px 8px 8px 18px;
+          border: none;
+          border-radius: 999px;
+          background: linear-gradient(135deg, var(--accent), #ff8a50);
           color: #fff;
           text-decoration: none;
-          font-size: 12px;
+          font-size: 13px;
           font-weight: 700;
+          letter-spacing: 0.2px;
+          line-height: 1;
           white-space: nowrap;
-          transition: opacity 0.2s ease, transform 0.2s ease;
+          box-shadow: 0 6px 16px rgba(248, 86, 6, 0.28);
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
 
-        .view-more-button:hover {
-          opacity: 0.9;
-          transform: translateY(-1px);
+        .vm-icon {
+          width: 26px;
+          height: 26px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 50%;
+          background: rgba(255, 255, 255, 0.25);
+          transition: transform 0.2s ease, background 0.2s ease;
+        }
+
+        .just-for-you-actions :global(.view-more-button:hover) {
+          transform: translateY(-2px);
+          box-shadow: 0 10px 22px rgba(248, 86, 6, 0.36);
+        }
+
+        .just-for-you-actions :global(.view-more-button:hover) .vm-icon {
+          transform: translateX(2px);
+          background: rgba(255, 255, 255, 0.38);
+        }
+
+        .just-for-you-actions :global(.view-more-button:active) {
+          transform: translateY(0);
+          box-shadow: 0 3px 8px rgba(248, 86, 6, 0.3);
+        }
+
+        .just-for-you-actions :global(.view-more-button:focus-visible) {
+          outline: 2px solid var(--accent);
+          outline-offset: 3px;
         }
 
         .slider-controls {
@@ -886,23 +847,31 @@ export default function HomeClient({
         }
 
         .slider-controls button {
-          width: 34px;
-          height: 34px;
+          width: 38px;
+          height: 38px;
           display: flex;
           align-items: center;
           justify-content: center;
           border: 1px solid var(--border);
           border-radius: 50%;
-          background: var(--surface);
+          background: #fff;
           color: var(--text-primary);
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
           cursor: pointer;
-          transition: 0.2s ease;
+          transition: color 0.2s ease, background 0.2s ease,
+            border-color 0.2s ease, transform 0.2s ease,
+            box-shadow 0.2s ease;
         }
 
         .slider-controls button:hover {
           color: #fff;
           border-color: var(--accent);
           background: var(--accent);
+          box-shadow: 0 4px 12px rgba(248, 86, 6, 0.28);
+        }
+
+        .slider-controls button:active {
+          transform: scale(0.92);
         }
 
         .just-for-you-track {
@@ -973,7 +942,7 @@ export default function HomeClient({
           font-weight: 700;
         }
 
-        .footer-links-column a {
+        .footer-links-column :global(a) {
           display: flex;
           align-items: center;
           gap: 9px;
@@ -983,7 +952,7 @@ export default function HomeClient({
           transition: color 0.2s ease;
         }
 
-        .footer-links-column a:hover {
+        .footer-links-column :global(a:hover) {
           color: #ff8a50;
         }
 
@@ -1005,6 +974,10 @@ export default function HomeClient({
 
         .footer-help-button:hover {
           color: #ff8a50;
+        }
+
+        .footer-help-button:active {
+          opacity: 0.8;
         }
 
         .home-footer-bottom {
@@ -1037,8 +1010,8 @@ export default function HomeClient({
 
           .home-category-strip {
             justify-content: flex-start;
-            gap: 19px;
-            padding: 11px 13px;
+            gap: 8px;
+            padding: 10px 13px;
           }
 
           .home-section {
@@ -1059,9 +1032,8 @@ export default function HomeClient({
             flex-basis: 165px;
           }
 
-          /* Single column on mobile, ad shown below categories */
-          .category-content-layout,
-          .category-content-layout.with-ad {
+          /* Single column on mobile */
+          .category-content-layout {
             grid-template-columns: minmax(0, 1fr);
             justify-items: center;
             gap: 14px;
@@ -1085,19 +1057,6 @@ export default function HomeClient({
             height: 34px;
           }
 
-          .category-ad-container.ad-pending {
-            width: 160px;
-            height: 600px;
-          }
-
-          .category-ad-container {
-            width: 100%;
-            height: auto;
-            justify-content: center;
-            align-items: center;
-            overflow: hidden;
-          }
-
           .just-for-you-section {
             padding: 16px 12px;
             border-radius: 12px;
@@ -1112,9 +1071,15 @@ export default function HomeClient({
             gap: 7px;
           }
 
-          .view-more-button {
-            padding: 8px 10px;
-            font-size: 11px;
+          .just-for-you-actions :global(.view-more-button) {
+            padding: 6px 6px 6px 14px;
+            gap: 8px;
+            font-size: 12px;
+          }
+
+          .vm-icon {
+            width: 24px;
+            height: 24px;
           }
 
           .slider-controls {
@@ -1398,7 +1363,7 @@ export function ProductCard({ product }: { product: Product }) {
   return (
     <div
       ref={cardRef}
-      className="dz-card"
+      className="dz-card pc-card"
       style={{
         overflow: "hidden",
         display: "flex",
@@ -1513,44 +1478,18 @@ export function ProductCard({ product }: { product: Product }) {
               type="button"
               onClick={previousMedia}
               aria-label="Previous product media"
-              style={{
-                position: "absolute",
-                left: "5px",
-                top: "50%",
-                transform: "translateY(-50%)",
-                border: "none",
-                borderRadius: "50%",
-                width: "27px",
-                height: "27px",
-                background: "rgba(0,0,0,0.45)",
-                color: "#fff",
-                cursor: "pointer",
-                zIndex: 4,
-              }}
+              className="pc-nav-btn pc-nav-left"
             >
-              ‹
+              <ChevronLeft size={16} />
             </button>
 
             <button
               type="button"
               onClick={nextMedia}
               aria-label="Next product media"
-              style={{
-                position: "absolute",
-                right: "5px",
-                top: "50%",
-                transform: "translateY(-50%)",
-                border: "none",
-                borderRadius: "50%",
-                width: "27px",
-                height: "27px",
-                background: "rgba(0,0,0,0.45)",
-                color: "#fff",
-                cursor: "pointer",
-                zIndex: 4,
-              }}
+              className="pc-nav-btn pc-nav-right"
             >
-              ›
+              <ChevronRight size={16} />
             </button>
 
             <div
@@ -1687,134 +1626,95 @@ export function ProductCard({ product }: { product: Product }) {
               image: images[0] || "",
             })
           }
-          className="dz-btn-primary"
-          style={{
-            width: "100%",
-            padding: "7px",
-            fontSize: "11px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "4px",
-          }}
+          className="dz-btn-primary pc-add-btn"
         >
-          <ShoppingCart size={12} /> Add to Cart
+          <ShoppingCart size={13} /> Add to Cart
         </button>
       </div>
+
+      <style jsx>{`
+        .pc-add-btn {
+          width: 100%;
+          padding: 9px 8px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          border: none;
+          border-radius: 8px;
+          background: var(--accent);
+          color: #fff;
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.2px;
+          cursor: pointer;
+          transition: transform 0.15s ease, box-shadow 0.2s ease,
+            opacity 0.2s ease;
+        }
+
+        .pc-add-btn:hover {
+          box-shadow: 0 4px 12px rgba(248, 86, 6, 0.3);
+          opacity: 0.95;
+        }
+
+        .pc-add-btn:active {
+          transform: scale(0.97);
+        }
+
+        .pc-add-btn:focus-visible,
+        .pc-nav-btn:focus-visible {
+          outline: 2px solid var(--accent);
+          outline-offset: 2px;
+        }
+
+        .pc-nav-btn {
+          position: absolute;
+          top: 50%;
+          z-index: 4;
+          width: 30px;
+          height: 30px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 0;
+          border: none;
+          border-radius: 50%;
+          background: rgba(255, 255, 255, 0.92);
+          color: #222;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+          cursor: pointer;
+          opacity: 0;
+          transform: translateY(-50%);
+          transition: opacity 0.2s ease, background 0.2s ease,
+            color 0.2s ease;
+        }
+
+        .pc-nav-left {
+          left: 6px;
+        }
+
+        .pc-nav-right {
+          right: 6px;
+        }
+
+        .pc-nav-btn:hover {
+          background: var(--accent);
+          color: #fff;
+        }
+
+        .pc-card:hover .pc-nav-btn {
+          opacity: 1;
+        }
+
+        /* Touch screens have no hover, keep arrows visible */
+        @media (hover: none) {
+          .pc-nav-btn {
+            opacity: 1;
+            width: 26px;
+            height: 26px;
+          }
+        }
+      `}</style>
     </div>
-  );
-}
-
-/* ===== ADSTERRA BANNER ===== */
-
-function AdsterraBanner({
-  code,
-  onLoaded,
-}: {
-  code: string;
-  onLoaded?: () => void;
-}) {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-
-  useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      if (
-        event.source === iframeRef.current?.contentWindow &&
-        event.data === "ss-ad-loaded"
-      ) {
-        onLoaded?.();
-      }
-    };
-
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, [onLoaded]);
-
-  const parsed = parseAdsterraCode(code);
-  if (!parsed) return null;
-
-  const { scriptUrl, key, width, height } = parsed;
-
-  // NOTE: atOptions is assigned WITHOUT `var` so that Adsterra's script
-  // can delete it (fixes "Cannot delete property 'atOptions'" error).
-  const srcDoc = `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>
-          * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-          }
-
-          html, body {
-            width: ${width}px;
-            height: ${height}px;
-            overflow: hidden;
-            background: transparent;
-          }
-        </style>
-        <script>
-          atOptions = {
-            'key': '${key}',
-            'format': 'iframe',
-            'height': ${height},
-            'width': ${width},
-            'params': {}
-          };
-        </script>
-        <script
-          data-cfasync="false"
-          src="${scriptUrl}"
-        ></script>
-      </head>
-      <body>
-        <script>
-          (function () {
-            var sent = false;
-            function check() {
-              if (sent || !document.body) return;
-              var el = document.body.querySelector("iframe, img, canvas, video, a");
-              if (el && (el.offsetHeight > 20 || el.offsetWidth > 20)) {
-                sent = true;
-                parent.postMessage("ss-ad-loaded", "*");
-              }
-            }
-            new MutationObserver(check).observe(document.documentElement, {
-              childList: true,
-              subtree: true
-            });
-            var n = 0;
-            var t = setInterval(function () {
-              check();
-              if (sent || ++n > 40) clearInterval(t);
-            }, 250);
-          })();
-        </script>
-      </body>
-    </html>
-  `;
-
-  return (
-    <iframe
-      title="Advertisement"
-      srcDoc={srcDoc}
-      width={width}
-      height={height}
-      sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
-      ref={iframeRef}
-      referrerPolicy="no-referrer"
-      style={{
-        width: `${width}px`,
-        height: `${height}px`,
-        maxWidth: "100%",
-        border: "none",
-        display: "block",
-        overflow: "hidden",
-        background: "transparent",
-      }}
-    />
   );
 }
